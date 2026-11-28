@@ -159,7 +159,7 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
-          image-ref: nginx:1.30.8-alpine
+          image-ref: nginx:1.30.8-alpine-slim
           format: table
           vuln-type: os,library
           severity: HIGH,CRITICAL
