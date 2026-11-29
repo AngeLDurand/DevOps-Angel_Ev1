@@ -1,0 +1,6 @@
+# Complemento opcional para observar EKS desde Grafana local.
+# Iniciar: docker compose -f docker-compose.yml -f docker-compose.eks.yml up -d grafana
+services:
+  grafana:
+    volumes:
+      - ./observabilidad/grafana/provisioning/datasources/prometheus-eks.yml:/etc/grafana/provisioning/datasources/prometheus-eks.yml:ro
