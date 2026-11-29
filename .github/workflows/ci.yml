@@ -51,11 +51,28 @@ jobs:
             --cov-report=xml \
             --cov-fail-under=80
 
+      - name: Publicar cobertura de pruebas en el resumen
+        if: always()
+        shell: bash
+        run: |
+          echo "### Cobertura de pruebas" >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -f coverage.xml ]; then
+            cobertura=$(python -c 'import xml.etree.ElementTree as ET; print("%.2f" % (float(ET.parse("coverage.xml").getroot().attrib["line-rate"]) * 100))')
+            echo "- **Cobertura registrada:** ${cobertura}%" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **Umbral obligatorio:** 80%" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **Política:** el job falla si la cobertura es inferior al umbral." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- No se generó coverage.xml; revisar la ejecución de las pruebas." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Guardar informe de cobertura
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: coverage-report
           path: coverage.xml
+          if-no-files-found: warn
 
       - name: Construir imagen Docker
         run: docker compose build api
@@ -219,6 +236,11 @@ jobs:
       - name: Clonar repositorio
         uses: actions/checkout@v4
 
+      - name: Registrar inicio del despliegue simulado
+        id: inicio_simulacion
+        shell: bash
+        run: echo "epoch=$(date +%s)" >> "$GITHUB_OUTPUT"
+
       - name: Construir y levantar arquitectura escalable
         run: docker compose up -d --build --wait --wait-timeout 120
 
@@ -240,6 +262,26 @@ jobs:
 
       - name: Mostrar imágenes construidas
         run: docker compose images
+
+      - name: Publicar duración del despliegue simulado
+        if: always()
+        shell: bash
+        env:
+          INICIO_EPOCH: ${{ steps.inicio_simulacion.outputs.epoch }}
+          ESTADO_SIMULACION: ${{ job.status }}
+        run: |
+          echo "### Métricas del despliegue simulado" >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "$INICIO_EPOCH" ]; then
+            fin=$(date +%s)
+            duracion=$((fin - INICIO_EPOCH))
+            echo "- **Duración hasta la comprobación:** ${duracion} segundos" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- No fue posible registrar la duración." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          echo "- **Estado del job:** ${ESTADO_SIMULACION}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Alcance:** simulación con Docker Compose; no despliega a EKS." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Mostrar logs si falla el despliegue
         if: failure()
