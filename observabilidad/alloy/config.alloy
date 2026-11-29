@@ -1,0 +1,43 @@
+// Descubrir los contenedores activos de Docker.
+discovery.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "5s"
+}
+
+// Seleccionar únicamente los contenedores del servicio FastAPI.
+discovery.relabel "fastapi" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    action        = "keep"
+    regex         = "api"
+  }
+
+  // Identificar cada réplica por su nombre.
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+// Leer los registros de las réplicas FastAPI.
+loki.source.docker "fastapi" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.fastapi.output
+  labels     = {job = "fastapi"}
+  forward_to = [loki.write.local.receiver]
+}
+
+// Enviar los registros a Loki.
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
