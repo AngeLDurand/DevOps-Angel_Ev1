@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - ../../base
   - namespace.yaml
+  - service-public.yaml
 
 namespace: devops-prueba3
 

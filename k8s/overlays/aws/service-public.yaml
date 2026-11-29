@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: fastapi-public
+  namespace: devops-prueba3
+
+  annotations:
+    # Utiliza el controlador tradicional de AWS para crear un NLB.
+    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+
+    # Dos subredes públicas en diferentes zonas de disponibilidad.
+    service.beta.kubernetes.io/aws-load-balancer-subnets: "subnet-05c923f96164f18e5,subnet-057e8ed2110a77541"
+
+    # Verifica la salud de nuestra aplicación.
+    service.beta.kubernetes.io/aws-load-balancer-healthcheck-protocol: "http"
+    service.beta.kubernetes.io/aws-load-balancer-healthcheck-path: "/health"
+
+spec:
+  type: LoadBalancer
+
+  # Sustituye esta dirección por el valor de $miCidr.
+  loadBalancerSourceRanges:
+    - "0.0.0.0/0"
+
+  selector:
+    app: fastapi
+
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: http
