@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: fastapi-public
+  namespace: devops-prueba3
+
+  annotations:
+    # Network Load Balancer administrado por AWS.
+    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+
+    # Balanceador accesible desde Internet.
+    service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing"
+
+    # Subredes públicas de Ohio.
+    service.beta.kubernetes.io/aws-load-balancer-subnets: "subnet-0b4e463915f4c20d4,subnet-0910e62f1107f0071"
+
+    # Comprobación de salud de FastAPI.
+    service.beta.kubernetes.io/aws-load-balancer-healthcheck-protocol: "http"
+    service.beta.kubernetes.io/aws-load-balancer-healthcheck-path: "/health"
+
+spec:
+  type: LoadBalancer
+
+  # Permitir visitas desde cualquier dirección IPv4.
+  loadBalancerSourceRanges:
+    - "0.0.0.0/0"
+
+  selector:
+    app: fastapi
+
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: http

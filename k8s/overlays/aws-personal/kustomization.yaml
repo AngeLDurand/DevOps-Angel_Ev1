@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - namespace.yaml
+  - service-public.yaml
+
+namespace: devops-prueba3
+
+images:
+  - name: fastapi_devops
+    newName: 110148949861.dkr.ecr.us-east-2.amazonaws.com/devops-angel-fastapi
+    newTag: "v1"
