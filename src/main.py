@@ -12,6 +12,21 @@ def health_check():
     # Ruta básica para monitorear que el servicio está vivo
     return {"status": "ok"}
 
+# Endpoint temporal para demostrar el control de calidad del CI.
+# No se agregan pruebas intencionalmente en esta rama.
+
+@app.get("/quality-demo")
+def quality_demo():
+    numeros = [10, 20, 30]
+    total = sum(numeros)
+    cantidad = len(numeros)
+    promedio = total / cantidad
+
+    return {
+        "total": total,
+        "promedio": promedio,
+    }
+
 
 # Habilitar la recolección de métricas HTTP para Prometheus.
 Instrumentator(
