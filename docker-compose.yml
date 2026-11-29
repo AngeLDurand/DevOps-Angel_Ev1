@@ -56,6 +56,43 @@ services:
       - "--config.file=/etc/prometheus/prometheus.yml"
     restart: unless-stopped
 
+  loki:
+    image: grafana/loki:3.7.0
+
+    ports:
+      - "127.0.0.1:3100:3100"
+
+    volumes:
+      - ./observabilidad/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - loki-data:/loki
+
+    command:
+      - "-config.file=/etc/loki/loki-config.yaml"
+
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:v1.22.0
+
+    ports:
+      - "127.0.0.1:12345:12345"
+
+    volumes:
+      - ./observabilidad/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
+
+    command:
+      - run
+      - "--server.http.listen-addr=0.0.0.0:12345"
+      - "--storage.path=/var/lib/alloy/data"
+      - /etc/alloy/config.alloy
+
+    depends_on:
+      - loki
+
+    restart: unless-stopped
+
   grafana:
     image: grafana/grafana:13.3.2
 
@@ -74,10 +111,16 @@ services:
       # Archivos JSON de los dashboards
       - ./observabilidad/grafana/dashboards:/etc/grafana/dashboards:ro
 
+        # Configuración automática de Loki
+      - ./observabilidad/grafana/provisioning/datasources/loki.yml:/etc/grafana/provisioning/datasources/loki.yml:ro
+
     depends_on:
       - prometheus
+      - loki
 
     restart: unless-stopped
 
 volumes:
   grafana-data:
+  loki-data:
+  alloy-data:
