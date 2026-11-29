@@ -2,7 +2,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 
 Description: >
   Amazon EKS infrastructure for DevOps Prueba 3.
-  Creates an EKS cluster and a managed node group.
+  Creates IAM roles, an EKS cluster and a managed node group.
 
 Parameters:
   ClusterName:
@@ -12,14 +12,6 @@ Parameters:
   KubernetesVersion:
     Type: String
     Default: "1.36"
-
-  ClusterRoleArn:
-    Type: String
-    Description: Existing EKS cluster IAM role ARN
-
-  NodeRoleArn:
-    Type: String
-    Description: Existing EKS worker node IAM role ARN
 
   PublicSubnetIds:
     Type: List<AWS::EC2::Subnet::Id>
@@ -31,15 +23,49 @@ Parameters:
 
   NodeInstanceType:
     Type: String
-    Default: t3.medium
+    Default: t3.small
 
 Resources:
+  # IAM role used by the EKS control plane.
+  EksClusterRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: eks.amazonaws.com
+            Action: sts:AssumeRole
+
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonEKSClusterPolicy
+
+  # IAM role used by EC2 worker nodes.
+  EksNodeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy
+        - arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryPullOnly
+        - arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy
+
+  # Kubernetes control plane.
   EksCluster:
     Type: AWS::EKS::Cluster
     Properties:
       Name: !Ref ClusterName
       Version: !Ref KubernetesVersion
-      RoleArn: !Ref ClusterRoleArn
+
+      RoleArn: !GetAtt EksClusterRole.Arn
 
       AccessConfig:
         AuthenticationMode: API_AND_CONFIG_MAP
@@ -52,12 +78,14 @@ Resources:
         PublicAccessCidrs:
           - !Ref AdminCidr
 
+  # Managed EC2 worker nodes.
   EksNodeGroup:
     Type: AWS::EKS::Nodegroup
     Properties:
       ClusterName: !Ref EksCluster
       NodegroupName: devops-prueba3-nodes
-      NodeRole: !Ref NodeRoleArn
+
+      NodeRole: !GetAtt EksNodeRole.Arn
 
       Subnets: !Ref PublicSubnetIds
 
@@ -83,3 +111,11 @@ Outputs:
   NodeGroupName:
     Description: EKS managed node group name
     Value: !Ref EksNodeGroup
+
+  ClusterRoleArn:
+    Description: IAM role ARN used by EKS
+    Value: !GetAtt EksClusterRole.Arn
+
+  NodeRoleArn:
+    Description: IAM role ARN used by worker nodes
+    Value: !GetAtt EksNodeRole.Arn
