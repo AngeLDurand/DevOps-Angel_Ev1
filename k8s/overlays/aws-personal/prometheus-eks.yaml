@@ -1,0 +1,121 @@
+# Monitoreo ligero de FastAPI en EKS, sin LoadBalancer adicional.
+# Se aplica junto al overlay k8s/overlays/aws-personal.
+apiVersion: v1
+kind: Service
+metadata:
+  name: fastapi-metrics
+  namespace: devops-prueba3
+spec:
+  type: ClusterIP
+  clusterIP: None
+  selector:
+    app: fastapi
+  ports:
+    - name: metrics
+      port: 8000
+      protocol: TCP
+      targetPort: http
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-eks-config
+  namespace: devops-prueba3
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+
+    scrape_configs:
+      - job_name: fastapi-eks
+        metrics_path: /metrics
+        dns_sd_configs:
+          - names:
+              - fastapi-metrics.devops-prueba3.svc.cluster.local
+            type: A
+            port: 8000
+            refresh_interval: 15s
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus-eks
+  namespace: devops-prueba3
+  labels:
+    app: prometheus-eks
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus-eks
+  template:
+    metadata:
+      labels:
+        app: prometheus-eks
+    spec:
+      # El descubrimiento DNS no necesita acceso a la API de Kubernetes.
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.16.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=6h
+          ports:
+            - containerPort: 9090
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 384Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+              readOnly: true
+            - name: metrics-data
+              mountPath: /prometheus
+      volumes:
+        - name: config
+          configMap:
+            name: prometheus-eks-config
+        # Historial temporal para la evaluación; no crea un volumen EBS.
+        - name: metrics-data
+          emptyDir:
+            sizeLimit: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-eks
+  namespace: devops-prueba3
+spec:
+  type: ClusterIP
+  selector:
+    app: prometheus-eks
+  ports:
+    - name: http
+      port: 9090
+      protocol: TCP
+      targetPort: http

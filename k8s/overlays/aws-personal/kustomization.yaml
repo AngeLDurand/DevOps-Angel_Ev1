@@ -5,6 +5,7 @@ resources:
   - ../../base
   - namespace.yaml
   - service-public.yaml
+  - prometheus-eks.yaml
 
 namespace: devops-prueba3
 
