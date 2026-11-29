@@ -1,90 +1,142 @@
-# Repositorio para la evaluación del pipeline DevOps utilizando la metodología **GitFlow**.
+# DevOps-Angel_Ev1
 
----
+Proyecto académico DevOps que integra un microservicio **FastAPI** con pruebas, seguridad, contenedores, Kubernetes y observabilidad. El trabajo se desarrolló progresivamente: control de versiones (evaluación 1), CI/CD con Docker (evaluación 2) y monitoreo en Docker y AWS EKS (evaluación 3).
 
-## 1. Justificación de la Estrategia de Ramificación
-Para este proyecto se seleccionó el modelo **GitFlow**, evaluándolo frente a otras alternativas:
-* **GitFlow (Seleccionado):** Ideal para proyectos con ciclos de lanzamiento estructurados. Utiliza ramas dedicadas (`develop`, `feature/`, `hotfix/`), permitiendo un control estricto antes de llegar a producción (`main`).
-* **GitHub Flow:** Un modelo más ligero y directo donde todo sale de `main` y se fusiona rápidamente mediante Pull Requests. Es útil para despliegues continuos en aplicaciones web o SaaS, pero menos estructurado para entornos académicos con múltiples versiones.
-* **Trunk-Based Development:** Los desarrolladores integran el código en una sola rama central (*trunk*) de manera frecuente. Exige una cobertura de pruebas automatizadas muy alta para evitar romper producción, siendo complejo para equipos que recién se inician en DevOps.
+**[Ver la documentación completa de la Evaluación Parcial 3](docs/evaluacion-parcial-3.md)**, organizada según sus seis indicadores y con capturas de evidencia.
 
----
+## Arquitectura
 
-## 2. Guía de Buenas Prácticas y Convenciones
+| Entorno                  | Componentes y función                                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Docker Compose local** | Dos réplicas FastAPI, Nginx como balanceador, Prometheus para métricas, Grafana para visualizarlas y Alloy + Loki para los logs.           |
+| **AWS EKS**              | Dos pods FastAPI distribuidos en Kubernetes, un Network Load Balancer público y Prometheus dentro del clúster que consulta ambas réplicas. |
+| **Grafana para EKS**     | Grafana se ejecuta en la PC y consulta Prometheus de EKS mediante `kubectl port-forward`.                                                  |
+| **CI/CD**                | GitHub Actions ejecuta Pytest, Bandit, Trivy, SonarCloud y un despliegue simulado con Docker Compose.                                      |
 
-### A. Nombre de Ramas
-Se establece la siguiente nomenclatura estándar para mantener el orden en el control de versiones:
-* `main`: Rama principal que contiene el código estable y listo para producción.
-* `develop`: Rama de integración para las nuevas funcionalidades desarrolladas por el equipo.
-* `feature/<nombre-descriptivo>`: Utilizada para el desarrollo de nuevas características del microservicio (ej. `feature/agregar-microservicio`).
-* `hotfix/<nombre-descriptivo>`: Utilizada exclusivamente para solucionar errores críticos detectados en producción de forma urgente (ej. `hotfix/correccion-urgente`).
+## Estructura principal
 
-### B. Convención de Mensajes de Commit
-Se utiliza el estándar de **Conventional Commits** para asegurar la legibilidad del historial:
-* `feat:` Para agregar una nueva funcionalidad o módulo (ej. `feat: agrego archivos del microservicio de predicccion`).
-* `fix:` Para correcciones de errores o bugs en producción (ej. `fix: correccion de error critico en produccion`).
-* `docs:` Para cambios o mejoras en la documentación y archivos README (ej. `docs: agrego README con metodologia y convenciones`).
-
-### C. Estructura de Carpetas del Proyecto
 ```text
-DevOps-Angel/
-├── .github/              # Configuración de automatizaciones y flujos de trabajo
-├── notebooks/            # Cuadernos Jupyter con el modelo de machine learning
-│   └── Plant_Village.ipynb
-├── .gitignore            # Archivos ignorados por Git
-└── README.md             # Documentación técnica del repositorio
+.
+├── .github/workflows/ci.yml           # Pipeline CI/CD
+├── src/                               # Microservicio FastAPI
+├── tests/                             # Pruebas automatizadas
+├── Dockerfile                         # Imagen del microservicio
+├── docker-compose.yml                 # Entorno Docker y observabilidad local
+├── docker-compose.eks.yml             # Grafana con datasource de EKS
+├── prometheus.yml                     # Monitoreo local
+├── infra/cloudformation/eks.yaml      # Infraestructura de EKS
+├── k8s/overlays/aws-personal/         # Aplicación y Prometheus en EKS
+├── observabilidad/
+│   ├── alloy/                          # Recolección de logs
+│   ├── loki/                           # Almacenamiento de logs
+│   └── grafana/                        # Dashboards JSON y datasources
+└── docs/
+    ├── evaluacion-parcial-3.md        # Informe técnico
+    └── evidencias/                    # Capturas de validación
 ```
-### D. Estrategias de Revisión y Control de Versiones
-Para garantizar la calidad y estabilidad del código en nuestro entorno colaborativo, se establecen las siguientes reglas de revisión:
-* **Protección de ramas principales:** Se prohíbe realizar *commits* directos sobre las ramas `main` y `develop`.
-* **Uso obligatorio de Pull Requests (PR):** Toda integración de nuevas funcionalidades (desde `feature/`) o correcciones (desde `hotfix/`) debe realizarse obligatoriamente a través de un PR.
-* **Validación previa al Merge:** Antes de aprobar e integrar cualquier cambio, el código debe someterse a una revisión visual (para detectar conflictos o malas prácticas) y debe aprobar exitosamente las validaciones automáticas configuradas en nuestro pipeline de CI (GitHub Actions).
 
-## 3. Trazabilidad del Desarrollo
-A continuación se documenta el flujo de trabajo ejecutado paso a paso en el control de versiones: 
+## Ejecutar el entorno local
 
-* **1. Clonación e inicialización:**
-  Cloné el repositorio desde GitHub a mi computador para establecer la base de trabajo local. Luego creé y subí la rama `develop` para separar el código en desarrollo de la versión estable de producción (`main`).
+Requisito: Docker Desktop con Docker Compose.
 
-* **2. Incorporación del microservicio (Rama Feature):**
-  Creé la rama `feature/agregar-microservicio` para trabajar de manera aislada. Ahí subí los archivos del modelo de predicción, asegurando que la rama principal se mantuviera limpia mientras agregaba los componentes nuevos.
+Desde PowerShell, en la raíz del repositorio:
 
-* **3. Integración mediante Pull Request:**
-  Abrí un Pull Request hacia la rama `develop` para revisar visualmente los cambios antes de hacer el merge y comprobar que no existieran conflictos en el código.
+```powershell
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
 
-* **4. Corrección de emergencia (Rama Hotfix):**
-  Para solucionar un inconveniente de forma urgente, creé una rama `hotfix/correccion-urgente` a partir de `main`. Tras aplicar la corrección, realicé el doble Pull Request exigido por GitFlow para actualizar tanto producción como desarrollo.
+# Verificar el endpoint de salud.
+Invoke-RestMethod http://127.0.0.1:8000/health
+```
 
+| Servicio                | Dirección              |
+| ----------------------- | ---------------------- |
+| FastAPI, mediante Nginx | http://127.0.0.1:8000  |
+| Prometheus local        | http://127.0.0.1:9090  |
+| Grafana                 | http://127.0.0.1:3000  |
+| Loki                    | http://127.0.0.1:3100  |
+| Alloy                   | http://127.0.0.1:12345 |
 
-## 4. Automatización y CI/CD
-Para simular un entorno cloud y establecer las bases de la automatización DevOps, se implementó GitHub Actions como herramienta de Integración Continua (CI).
+FastAPI expone `/` (respuesta de bienvenida), `/health` (estado) y `/metrics` (métricas Prometheus).
 
-Configuración del Flujo: Se definió un workflow básico dentro de la carpeta .github/workflows configurado para ejecutarse automáticamente ante dos eventos críticos de GitFlow: cada vez que se realiza un push hacia la rama develop y cuando se genera un Pull Request hacia la rama main.
+Para detener los servicios sin borrar sus volúmenes:
 
-Rol de la herramienta en el flujo real: En un proceso de desarrollo real, esta automatización es la primera línea de defensa. Su rol fundamental dentro del ciclo CI/CD es asegurar la calidad del código, automatizando tareas de validación, pruebas y compilación de forma aislada cada vez que un desarrollador envía cambios. Al contextualizarlo en un entorno real, esto previene que errores humanos lleguen a la rama principal, agiliza el feedback para los programadores (quienes saben inmediatamente si su código falla) y mantiene el repositorio siempre en un estado funcional, preparándolo para una eventual fase de Entrega/Despliegue Continuo (CD).
+```powershell
+docker compose down
+```
 
+## Consultar las métricas de AWS EKS
 
----
+Se requiere un clúster ya desplegado y acceso a Kubernetes mediante `kubectl`. Comprobar primero el contexto:
 
-## 5. Implementación Avanzada de CI/CD y Contenedores (Evaluación 2)
+```powershell
+kubectl config current-context
+kubectl get nodes
+kubectl get pods -n devops-prueba3
+```
 
-Para la segunda fase del proyecto, el pipeline DevOps se expandió para incluir orquestación de contenedores, pruebas automatizadas, análisis de seguridad y despliegue continuo simulado.
+En una terminal, mantener el acceso a Prometheus de EKS:
 
-### A. Uso y Orquestación de Contenedores (IE1 e IE5)
-Para facilitar el trabajo con aplicaciones en la nube de manera eficiente y escalable, el proyecto fue "dockerizado":
-- **Dockerfile:** Se utilizó una imagen base optimizada (`python:3.9-slim`) para empaquetar la aplicación y sus dependencias de forma ligera y segura.
-- **Docker Compose:** Se implementó el archivo `docker-compose.yml` para orquestar la solución, permitiendo levantar y gestionar la aplicación completa con un solo comando, asegurando un funcionamiento estable replicable en cualquier entorno.
+```powershell
+kubectl port-forward -n devops-prueba3 svc/prometheus-eks 9091:9090
+```
 
-### B. Pruebas Automatizadas (IE2)
-Para garantizar la estabilidad y fiabilidad antes de cada despliegue, se integró el framework de pruebas **Pytest** en el pipeline de GitHub Actions. El trabajo (`build-and-test`) se ejecuta automáticamente en cada actualización de código, cumpliendo con las políticas de calidad del proyecto.
+En otra terminal, iniciar Grafana con el datasource adicional:
 
-### C. Ajuste de Parámetros de Seguridad y Escalabilidad (IE3)
-La arquitectura basada en contenedores asegura la escalabilidad del sistema. Para los requisitos de gobernanza y seguridad, se incorporó un trabajo dedicado de análisis estático (`security-scan`) utilizando la herramienta **Bandit**. Esto permite escanear el código Python en el pipeline en busca de vulnerabilidades antes de permitir un despliegue.
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.eks.yml up -d grafana
+```
 
-### D. Despliegue Automatizado en Entorno Simulado (IE4)
-Se configuró una entrega continua (CD) que garantiza la trazabilidad desde el desarrollo hasta la producción. El pipeline incluye un paso final (`deploy-simulation`) que levanta automáticamente los contenedores orquestados en el runner de GitHub. Para proteger la estabilidad del sistema, este despliegue automatizado está configurado para ejecutarse **únicamente cuando los cambios llegan a la rama `main`**.
+Abrir Grafana en http://127.0.0.1:3000 y seleccionar **DevOps - Observabilidad FastAPI EKS**. La conexión a Prometheus de EKS depende de mantener activo el `port-forward`.
 
-## 6. Declaración del Uso de Inteligencia Artificial
-En cumplimiento con las directrices institucionales sobre el uso ético de la Inteligencia Artificial:
-- **Herramienta utilizada:** Asistencia de IA conversacional.
-- **Aplicación:** Se utilizó como apoyo didáctico para la estructuración de la documentación técnica, revisión de sintaxis en los archivos YAML y validación de buenas prácticas en los pipelines de CI/CD. Todo el análisis crítico, la implementación del código y las decisiones de diseño fueron revisadas, validadas y ejecutadas por el equipo de trabajo.
+## Pipeline y controles de calidad
+
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) incluye:
+
+1. **Build and Test:** Pytest, cobertura mínima del **80 %**, imagen Docker y verificación de dos réplicas.
+2. **Security Scan:** análisis estático con Bandit.
+3. **Docker Image Scan (Trivy):** revisión de vulnerabilidades HIGH/CRITICAL según los filtros configurados.
+4. **SonarCloud Analysis:** análisis del código y Quality Gate.
+5. **Deploy Simulation:** al actualizar `main`, despliegue de prueba con Docker Compose y registro de su duración.
+
+Las ejecuciones correctas registraron **100 % de cobertura**. Un PR de prueba con cobertura insuficiente mostró el fallo automático del control del 80 %. Las métricas de cobertura y duración se publican en los resúmenes de GitHub Actions.
+
+- [Ejecuciones de GitHub Actions](https://github.com/AngeLDurand/DevOps-Angel_Ev1/actions)
+- [PR #26 — Logs con Loki y Alloy](https://github.com/AngeLDurand/DevOps-Angel_Ev1/pull/26)
+- [PR #28 — Métricas del pipeline](https://github.com/AngeLDurand/DevOps-Angel_Ev1/pull/28)
+- [PR #29 — Observabilidad en EKS](https://github.com/AngeLDurand/DevOps-Angel_Ev1/pull/29)
+
+## Alcance y documentación
+
+- El logging con **Loki y Alloy** está implementado para Docker Compose local, no para los logs de pods de EKS.
+- **Grafana para EKS** se ejecuta localmente; **Prometheus** se ejecuta dentro del clúster.
+- GitHub Actions realiza una **simulación de despliegue local**, no un despliegue automático hacia EKS.
+- EKS, EC2 y el balanceador AWS pueden generar costos mientras estén activos.
+
+Los detalles técnicos, las consultas, las verificaciones y las **10 capturas de evidencia** están disponibles en [la documentación de la Evaluación Parcial 3](docs/evaluacion-parcial-3.md).
+
+## API pública desplegada en AWS EKS
+
+El microservicio FastAPI está desplegado en Amazon EKS y se expone públicamente mediante un Network Load Balancer (NLB).
+
+### URL pública
+
+[Acceder a FastAPI en AWS](http://a231ec496565b4d7bbe466adb7ebab18-77b410d844862323.elb.us-east-2.amazonaws.com/)
+
+### Endpoints disponibles
+
+| Endpoint                                                                                                 | Descripción              | Resultado esperado    |
+| -------------------------------------------------------------------------------------------------------- | ------------------------ | --------------------- |
+| [/] (http://a231ec496565b4d7bbe466adb7ebab18-77b410d844862323.elb.us-east-2.amazonaws.com/)              | Página principal         | Mensaje de bienvenida |
+| [/health](http://a231ec496565b4d7bbe466adb7ebab18-77b410d844862323.elb.us-east-2.amazonaws.com/health)   | Estado del microservicio | `{"status":"ok"}`     |
+| [/metrics](http://a231ec496565b4d7bbe466adb7ebab18-77b410d844862323.elb.us-east-2.amazonaws.com/metrics) | Métricas de Prometheus   | HTTP 200              |
+
+### Consideraciones
+
+- Región AWS: `us-east-2`.
+- Clúster EKS: `devops-prueba3-eks`.
+- Namespace: `devops-prueba3`.
+- Réplicas FastAPI configuradas: 2.
+- Balanceador: Network Load Balancer público.
+- Protocolo: HTTP, puerto 80.
