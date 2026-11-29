@@ -1,0 +1,85 @@
+AWSTemplateFormatVersion: "2010-09-09"
+
+Description: >
+  Amazon EKS infrastructure for DevOps Prueba 3.
+  Creates an EKS cluster and a managed node group.
+
+Parameters:
+  ClusterName:
+    Type: String
+    Default: devops-prueba3-eks
+
+  KubernetesVersion:
+    Type: String
+    Default: "1.36"
+
+  ClusterRoleArn:
+    Type: String
+    Description: Existing EKS cluster IAM role ARN
+
+  NodeRoleArn:
+    Type: String
+    Description: Existing EKS worker node IAM role ARN
+
+  PublicSubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Existing subnets in different availability zones
+
+  AdminCidr:
+    Type: String
+    Description: Public IP allowed to access Kubernetes API (x.x.x.x/32)
+
+  NodeInstanceType:
+    Type: String
+    Default: t3.medium
+
+Resources:
+  EksCluster:
+    Type: AWS::EKS::Cluster
+    Properties:
+      Name: !Ref ClusterName
+      Version: !Ref KubernetesVersion
+      RoleArn: !Ref ClusterRoleArn
+
+      AccessConfig:
+        AuthenticationMode: API_AND_CONFIG_MAP
+        BootstrapClusterCreatorAdminPermissions: true
+
+      ResourcesVpcConfig:
+        SubnetIds: !Ref PublicSubnetIds
+        EndpointPublicAccess: true
+        EndpointPrivateAccess: true
+        PublicAccessCidrs:
+          - !Ref AdminCidr
+
+  EksNodeGroup:
+    Type: AWS::EKS::Nodegroup
+    Properties:
+      ClusterName: !Ref EksCluster
+      NodegroupName: devops-prueba3-nodes
+      NodeRole: !Ref NodeRoleArn
+
+      Subnets: !Ref PublicSubnetIds
+
+      AmiType: AL2023_x86_64_STANDARD
+
+      InstanceTypes:
+        - !Ref NodeInstanceType
+
+      CapacityType: ON_DEMAND
+
+      DiskSize: 20
+
+      ScalingConfig:
+        MinSize: 1
+        DesiredSize: 2
+        MaxSize: 2
+
+Outputs:
+  ClusterName:
+    Description: EKS cluster name
+    Value: !Ref EksCluster
+
+  NodeGroupName:
+    Description: EKS managed node group name
+    Value: !Ref EksNodeGroup
